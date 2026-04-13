@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carte Equipements TMS - Semaine 16</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.css"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.min.css"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.min.css"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif;}
+body{display:flex;flex-direction:column;height:100vh;background:#f4f6f9;}
+#header{background:linear-gradient(135deg,#1F3864,#2E75B6);color:white;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+#header h1{font-size:17px;font-weight:bold;}
+#header p{font-size:11px;opacity:.8;margin-top:3px;}
+#stats-bar{display:flex;gap:10px;padding:8px 20px;background:white;border-bottom:1px solid #e0e0e0;flex-wrap:wrap;flex-shrink:0;}
+.stat{background:#f0f4fa;border-radius:8px;padding:6px 16px;text-align:center;min-width:100px;border:1px solid #dce8f8;}
+.stat-val{font-size:20px;font-weight:bold;color:#1F3864;}
+.stat-lbl{font-size:10px;color:#666;margin-top:1px;}
+#filters{display:flex;gap:10px;padding:7px 20px;background:white;border-bottom:1px solid #eee;flex-wrap:wrap;align-items:center;flex-shrink:0;}
+#filters label{font-size:13px;color:#444;font-weight:bold;}
+select{padding:5px 10px;border:1px solid #ccc;border-radius:6px;font-size:13px;cursor:pointer;background:white;}
+.btn{padding:5px 14px;border:none;border-radius:6px;font-size:13px;cursor:pointer;background:#eee;color:#444;}
+.btn:hover{background:#ddd;}
+#map-wrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;}
+#map{flex:1;min-height:0;}
+#legend{position:absolute;bottom:36px;right:10px;z-index:1000;background:white;border-radius:10px;padding:12px 16px;box-shadow:0 2px 12px rgba(0,0,0,0.18);font-size:13px;min-width:165px;}
+#legend h4{font-size:12px;color:#1F3864;margin-bottom:8px;border-bottom:1px solid #eee;padding-bottom:5px;text-transform:uppercase;letter-spacing:.5px;}
+.leg-item{display:flex;align-items:center;gap:8px;margin:6px 0;cursor:pointer;padding:3px 4px;border-radius:5px;}
+.leg-item:hover{background:#f0f4fa;}
+.leg-dot{width:13px;height:13px;border-radius:50%;flex-shrink:0;border:2px solid rgba(0,0,0,.12);}
+.leg-label{color:#333;font-size:12px;font-weight:bold;flex:1;}
+.leg-count{background:#f0f4fa;border-radius:10px;padding:1px 7px;font-size:11px;color:#1F3864;font-weight:bold;min-width:24px;text-align:center;}
+.custom-tooltip{background:white!important;border:1px solid #dce8f8!important;border-radius:8px!important;box-shadow:0 3px 12px rgba(0,0,0,0.15)!important;padding:6px 10px!important;}
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div>
+    <h1>🗺️ Carte des Equipements — Etat de fonctionnement TMS</h1>
+    <p>Date de référence : 13/04/2026 | Semaine 16</p>
+  </div>
+  <div style="text-align:right;font-size:11px;opacity:.85;">Survolez un point ou cluster pour le détail<br>Cliquez sur un cluster pour zoomer</div>
+</div>
+
+<div id="stats-bar">
+  <div class="stat"><div class="stat-val" id="st-total">50</div><div class="stat-lbl">Total équipements</div></div>
+  <div class="stat"><div class="stat-val" id="st-affiches">50</div><div class="stat-lbl">Affichés</div></div>
+  <div class="stat"><div class="stat-val" id="st-villes">18</div><div class="stat-lbl">Villes</div></div>
+  <div class="stat"><div class="stat-val" id="st-lieux">4</div><div class="stat-lbl">Lieux</div></div>
+</div>
+
+<div id="filters">
+  <label>Filtrer par :</label>
+  <select id="f-lieu" onchange="applyFilter()"><option value="">Tous les lieux</option></select>
+  <select id="f-ville" onchange="applyFilter()"><option value="">Toutes les villes</option></select>
+  <button class="btn" onclick="resetFilter()">Réinitialiser</button>
+</div>
+
+<div id="map-wrap">
+  <div id="map"></div>
+  <div id="legend">
+    <h4>Légende</h4>
+    <div class="leg-item" onclick="filterByLieu('*PECH')"><div class="leg-dot" style="background:#185FA5"></div><span class="leg-label">PECH</span><span class="leg-count" id="lc-PECH">0</span></div>
+    <div class="leg-item" onclick="filterByLieu('*TER')"><div class="leg-dot" style="background:#D85A30"></div><span class="leg-label">TER</span><span class="leg-count" id="lc-TER">0</span></div>
+    <div class="leg-item" onclick="filterByLieu('*ITP')"><div class="leg-dot" style="background:#7F77DD"></div><span class="leg-label">ITP</span><span class="leg-count" id="lc-ITP">0</span></div>
+    <div class="leg-item" onclick="filterByLieu('*TBR')"><div class="leg-dot" style="background:#3B6D11"></div><span class="leg-label">TBR</span><span class="leg-count" id="lc-TBR">0</span></div>
+    <div class="leg-item" onclick="filterByLieu('*BAG TRANS')"><div class="leg-dot" style="background:#A32D2D"></div><span class="leg-label">BAG TRANS</span><span class="leg-count" id="lc-BAGTRANS">0</span></div>
+    <div class="leg-item" onclick="filterByLieu('(vide)')"><div class="leg-dot" style="background:#B4B2A9"></div><span class="leg-label">(vide)</span><span class="leg-count" id="lc-vide">0</span></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.min.js"></script>
+<script>
+const COLORS={'*PECH':'#185FA5','*TER':'#D85A30','*ITP':'#7F77DD','*TBR':'#3B6D11','*BAG TRANS':'#A32D2D','(vide)':'#B4B2A9'};
+function getColor(l){for(const[k,v]of Object.entries(COLORS)){if(l&&l.toUpperCase().includes(k.replace('*','').toUpperCase()))return v;}return'#888780';}
+function getLabel(l){const m={'*PECH':'PECH','*TER':'TER','*ITP':'ITP','*TBR':'TBR','*BAG TRANS':'BAG TRANS','(vide)':'(vide)'};for(const[k,v]of Object.entries(m)){if(l&&l.toUpperCase().includes(k.replace('*','').toUpperCase()))return v;}return l;}
+
+const DATA = [
+  {date:"11/04/2026 12:13",lieu:"*TBR",eq:"GE-863-CM",lat:43.7274,lng:1.3826752,ville:"Saint-Jory"},
+  {date:"12/04/2026 01:47",lieu:"*PECH",eq:"GZ-343-TA",lat:48.625015,lng:2.5553436,ville:"Lieusaint"},
+  {date:"12/04/2026 02:11",lieu:"*TBR",eq:"DW-082-VR",lat:43.727356,lng:1.3830566,ville:"Saint-Jory"},
+  {date:"12/04/2026 06:15",lieu:"*TER",eq:"HD-874-ZJ",lat:44.041916,lng:4.887146,ville:"Bedarrides"},
+  {date:"12/04/2026 09:49",lieu:"*PECH",eq:"FV-755-FQ",lat:43.72737,lng:1.3818207,ville:"Saint-Jory"},
+  {date:"12/04/2026 10:49",lieu:"*TBR",eq:"DT-014-CN",lat:47.320435,lng:-1.3753052,ville:"Le Cellier"},
+  {date:"12/04/2026 11:00",lieu:"*TER",eq:"FY-609-FT",lat:44.041748,lng:4.886963,ville:"Bedarrides"},
+  {date:"12/04/2026 11:01",lieu:"*TER",eq:"ER-368-CR",lat:43.72731,lng:1.381897,ville:"Saint-Jory"},
+  {date:"12/04/2026 11:21",lieu:"*TBR",eq:"FH-838-XV",lat:48.603394,lng:2.242981,ville:"Saint-Germain-Arpajon"},
+  {date:"12/04/2026 12:15",lieu:"*TER",eq:"DP-271-WB",lat:44.041595,lng:4.8871613,ville:"Bedarrides"},
+  {date:"12/04/2026 12:32",lieu:"*TER",eq:"EZ-481-HE",lat:48.602005,lng:2.2433624,ville:"Arpajon"},
+  {date:"12/04/2026 13:49",lieu:"*TER",eq:"DP-509-KH",lat:43.727173,lng:1.3827057,ville:"Saint-Jory"},
+  {date:"12/04/2026 13:50",lieu:"*PECH",eq:"EP-230-AP",lat:43.72737,lng:1.3831635,ville:"Saint-Jory"},
+  {date:"12/04/2026 13:59",lieu:"*ITP",eq:"HG-143-TC",lat:48.602875,lng:2.244934,ville:"Saint-Germain-Arpajon"},
+  {date:"12/04/2026 14:40",lieu:"*TER",eq:"EB-126-NV",lat:43.72737,lng:1.3819733,ville:"Saint-Jory"},
+  {date:"12/04/2026 14:40",lieu:"*TER",eq:"HG-008-ER",lat:43.727127,lng:1.3826294,ville:"Saint-Jory"},
+  {date:"12/04/2026 14:46",lieu:"*PECH",eq:"GW-105-SL",lat:43.72751,lng:1.3821716,ville:"Saint-Jory"},
+  {date:"12/04/2026 15:38",lieu:"*TER",eq:"DG-738-AH",lat:44.041504,lng:4.8870544,ville:"Bedarrides"},
+  {date:"12/04/2026 15:57",lieu:"*ITP",eq:"DT-278-EQ",lat:48.602142,lng:2.243805,ville:"Arpajon"},
+  {date:"12/04/2026 16:48",lieu:"*TER",eq:"DG-309-AH",lat:44.041885,lng:4.8874207,ville:"Bedarrides"},
+  {date:"12/04/2026 17:01",lieu:"*TBR",eq:"GN-452-PQ",lat:48.96971,lng:2.4916534,ville:"Aulnay-sous-Bois"},
+  {date:"12/04/2026 17:29",lieu:"*TER",eq:"CW-294-HL",lat:43.72737,lng:1.3832092,ville:"Saint-Jory"},
+  {date:"12/04/2026 17:32",lieu:"*TER",eq:"GJ-686-DT",lat:48.570023,lng:2.4683075,ville:"Le Coudray-Montceaux"},
+  {date:"12/04/2026 17:59",lieu:"*PECH",eq:"HD-883-ZP",lat:48.93112,lng:2.4012146,ville:"La Courneuve"},
+  {date:"12/04/2026 18:44",lieu:"*TER",eq:"GC-591-KD",lat:48.60298,lng:2.2453003,ville:"Saint-Germain-Arpajon"},
+  {date:"12/04/2026 19:51",lieu:"*TBR",eq:"DQ-776-WH",lat:47.320236,lng:-1.3759003,ville:"Le Cellier"},
+  {date:"12/04/2026 21:03",lieu:"*ITP",eq:"FC-526-JZ",lat:49.02307,lng:2.4667816,ville:"Goussainville"},
+  {date:"12/04/2026 21:16",lieu:"(vide)",eq:"DT-827-CM",lat:44.041916,lng:4.8871,ville:"Bedarrides"},
+  {date:"12/04/2026 21:33",lieu:"*TBR",eq:"EL-163-AQ",lat:48.748657,lng:2.3856049,ville:"Orly"},
+  {date:"12/04/2026 23:04",lieu:"*PECH",eq:"ET-334-MG",lat:43.72708,lng:1.3826447,ville:"Saint-Jory"},
+  {date:"12/04/2026 23:38",lieu:"*TER",eq:"GX-146-XL",lat:43.727005,lng:1.3825226,ville:"Saint-Jory"},
+  {date:"13/04/2026 00:43",lieu:"*TER",eq:"EM-062-ZT",lat:43.727325,lng:1.383194,ville:"Saint-Jory"},
+  {date:"13/04/2026 01:48",lieu:"*TBR",eq:"FB-142-WC",lat:48.624557,lng:2.5549927,ville:"Lieusaint"},
+  {date:"13/04/2026 02:04",lieu:"*TBR",eq:"EM-416-WK",lat:48.649704,lng:2.5591125,ville:"Combs-la-Ville"},
+  {date:"13/04/2026 02:09",lieu:"*PECH",eq:"BP-140-ZX",lat:43.7273,lng:1.3834,ville:"Saint-Jory"},
+  {date:"13/04/2026 02:48",lieu:"*PECH",eq:"BS-489-YM",lat:47.320374,lng:-1.3760376,ville:"Le Cellier"},
+  {date:"13/04/2026 04:31",lieu:"*TER",eq:"GC-042-WZ",lat:48.112473,lng:-1.5854797,ville:"Cesson-Sevigne"},
+  {date:"13/04/2026 05:11",lieu:"*PECH",eq:"FT-568-WL",lat:43.727585,lng:1.3822021,ville:"Saint-Jory"},
+  {date:"13/04/2026 05:58",lieu:"*TER",eq:"EY-303-MT",lat:45.282837,lng:4.8301544,ville:"Saint-Rambert-dAlbon"},
+  {date:"13/04/2026 07:14",lieu:"*PECH",eq:"DE-891-BQ",lat:43.727585,lng:1.3834381,ville:"Saint-Jory"},
+  {date:"13/04/2026 07:18",lieu:"*TER",eq:"EH-705-YX",lat:48.64952,lng:2.5584564,ville:"Combs-la-Ville"},
+  {date:"13/04/2026 07:34",lieu:"*PECH",eq:"DY-454-BD",lat:43.727386,lng:1.3819275,ville:"Saint-Jory"},
+  {date:"13/04/2026 07:39",lieu:"*PECH",eq:"FS-871-VZ",lat:49.422318,lng:2.1235352,ville:"Beauvais"},
+  {date:"13/04/2026 07:49",lieu:"*TER",eq:"EX-797-ZB",lat:48.57039,lng:2.4690704,ville:"Le Coudray-Montceaux"},
+  {date:"13/04/2026 07:50",lieu:"*TER",eq:"GM-940-LV",lat:44.10394,lng:4.8913655,ville:"Courtheon"},
+  {date:"13/04/2026 08:22",lieu:"*PECH",eq:"DS-961-JA",lat:43.72734,lng:1.3811955,ville:"Saint-Jory"},
+  {date:"13/04/2026 08:33",lieu:"*ITP",eq:"HC-013-YS",lat:48.60199,lng:2.243164,ville:"Arpajon"},
+  {date:"13/04/2026 08:47",lieu:"*TER",eq:"DJ-084-FB",lat:44.041946,lng:4.8869324,ville:"Bedarrides"},
+  {date:"13/04/2026 08:52",lieu:"*TER",eq:"EN-451-KW",lat:43.964577,lng:4.8973637,ville:"Vedene"},
+  {date:"13/04/2026 08:57",lieu:"*TER",eq:"FY-030-NH",lat:45.71198,lng:5.079037,ville:"Colombier-Saugnieu"},
+];
+
+const map=L.map('map').setView([46.5,2.5],6);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{attribution:'&copy; OpenStreetMap &copy; CARTO',subdomains:'abcd',maxZoom:19}).addTo(map);
+
+let clusterGroup=null;
+
+function createIcon(lieu){
+  const color=getColor(lieu);
+  return L.divIcon({className:'',html:`<div style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;"><div style="width:26px;height:26px;border-radius:50%;background:${color};border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.4);transition:transform 0.15s;" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform='scale(1)'"></div></div>`,iconSize:[44,44],iconAnchor:[22,22],popupAnchor:[0,-22]});
+}
+
+function buildPopup(d){
+  const color=getColor(d.lieu),label=getLabel(d.lieu);
+  return '<div style="font-size:13px;line-height:1.7;">'+
+    '<div style="font-weight:bold;color:#1F3864;font-size:14px;margin-bottom:4px;">'+d.ville+'</div>'+
+    '<span style="display:inline-block;background:'+color+';color:white;border-radius:10px;padding:2px 10px;font-size:11px;font-weight:bold;margin-bottom:6px;">'+label+'</span>'+
+    '<div style="font-size:12px;color:#444;margin:2px 0;"><strong>Equipement :</strong> '+d.eq+'</div>'+
+    '<div style="font-size:12px;color:#444;margin:2px 0;"><strong>Date :</strong> '+d.date+'</div>'+
+    '</div>';
+}
+
+function renderMarkers(data){
+  if(clusterGroup)map.removeLayer(clusterGroup);
+  clusterGroup=L.markerClusterGroup({
+    maxClusterRadius:50,
+    iconCreateFunction:function(cluster){
+      const count=cluster.getChildCount(),size=count<10?34:count<30?42:50,fs=count<10?14:13;
+      return L.divIcon({html:'<div style="width:'+size+'px;height:'+size+'px;border-radius:50%;background:#1F3864;color:white;font-weight:bold;font-size:'+fs+'px;display:flex;align-items:center;justify-content:center;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.3);">'+count+'</div>',className:'',iconSize:[size,size],iconAnchor:[size/2,size/2]});
+    }
+  });
+
+  clusterGroup.on('clustermouseover',function(e){
+    const markers=e.layer.getAllChildMarkers();
+    const eqs=markers.map(m=>m.options.eqData.eq).join('<br>');
+    const villes=[...new Set(markers.map(m=>m.options.eqData.ville))].join(', ');
+    const lieux=[...new Set(markers.map(m=>getLabel(m.options.eqData.lieu)))].join(', ');
+    e.layer.bindTooltip('<div style="font-size:12px;line-height:1.7;max-width:220px;"><div style="font-weight:bold;color:#1F3864;font-size:13px;margin-bottom:4px;">📍 '+villes+'</div><div style="color:#555;margin-bottom:4px;font-size:11px;">Lieux : '+lieux+'</div><div style="border-top:1px solid #eee;padding-top:4px;font-family:monospace;font-size:11px;color:#333;">'+eqs+'</div></div>',{direction:'top',offset:[0,-10],opacity:0.97,className:'custom-tooltip',sticky:false}).openTooltip();
+  });
+  clusterGroup.on('clustermouseout',function(e){e.layer.unbindTooltip();});
+
+  data.forEach(function(d){
+    const color=getColor(d.lieu),label=getLabel(d.lieu);
+    const marker=L.marker([d.lat,d.lng],{icon:createIcon(d.lieu),eqData:d});
+    marker.bindPopup(buildPopup(d),{maxWidth:240});
+    marker.bindTooltip(
+      '<div style="font-size:12px;line-height:1.7;padding:2px 4px;">'+
+      '<div style="font-weight:bold;color:#1F3864;font-size:13px;margin-bottom:3px;">'+d.eq+'</div>'+
+      '<span style="display:inline-block;background:'+color+';color:white;border-radius:8px;padding:1px 8px;font-size:11px;font-weight:bold;">'+label+'</span>'+
+      '<div style="color:#555;margin-top:4px;">📍 '+d.ville+'</div>'+
+      '<div style="color:#999;font-size:11px;">'+d.date+'</div>'+
+      '</div>',
+      {direction:'top',offset:[0,-12],opacity:0.97,className:'custom-tooltip',sticky:true}
+    );
+    clusterGroup.addLayer(marker);
+  });
+
+  map.addLayer(clusterGroup);
+  updateStats(data);
+  updateLegendCounts(data);
+}
+
+function updateStats(data){
+  document.getElementById('st-affiches').textContent=data.length;
+  document.getElementById('st-villes').textContent=new Set(data.map(d=>d.ville)).size;
+  document.getElementById('st-lieux').textContent=new Set(data.map(d=>d.lieu).filter(l=>l!=='(vide)')).size;
+}
+
+function updateLegendCounts(data){
+  var ids={'PECH':'lc-PECH','TER':'lc-TER','ITP':'lc-ITP','TBR':'lc-TBR','BAG TRANS':'lc-BAGTRANS','(vide)':'lc-vide'};
+  for(var label in ids){var el=document.getElementById(ids[label]);if(el)el.textContent=data.filter(d=>getLabel(d.lieu)===label).length;}
+}
+
+function populateFilters(){
+  const lieux=[...new Set(DATA.map(d=>d.lieu))].sort();
+  const villes=[...new Set(DATA.map(d=>d.ville))].filter(Boolean).sort();
+  const fl=document.getElementById('f-lieu');
+  lieux.forEach(l=>{const o=document.createElement('option');o.value=l;o.textContent=getLabel(l);fl.appendChild(o);});
+  const fv=document.getElementById('f-ville');
+  villes.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;fv.appendChild(o);});
+}
+
+function applyFilter(){
+  const lieu=document.getElementById('f-lieu').value,ville=document.getElementById('f-ville').value;
+  renderMarkers(DATA.filter(d=>(!lieu||d.lieu===lieu)&&(!ville||d.ville===ville)));
+}
+function resetFilter(){document.getElementById('f-lieu').value='';document.getElementById('f-ville').value='';renderMarkers(DATA);}
+function filterByLieu(lieu){document.getElementById('f-lieu').value=lieu;document.getElementById('f-ville').value='';applyFilter();}
+
+populateFilters();
+renderMarkers(DATA);
+</script>
+</body>
+</html>
